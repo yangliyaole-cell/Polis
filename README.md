@@ -27,4 +27,4 @@ npm run build
 npm run preview
 ```
 
-推送到 `main` 后，GitHub Actions 会构建并发布 GitHub Pages。
+推送到 GitHub 后，静态站点发布在 GitHub Pages（`gh-pages` 分支）。也可将 `dist/` 部署到 Vercel。
