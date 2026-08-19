@@ -1,0 +1,87 @@
+export type Owner = "player" | "enemy" | "neutral";
+
+export type TileType = "empty" | "house" | "shop" | "wall" | "barracks" | "hq";
+
+export type Buildable = "house" | "shop" | "wall" | "barracks";
+
+export type GameStatus = "playing" | "defeat";
+
+export type Tile = {
+  type: TileType;
+  level: number;
+  owner: Owner;
+  garrison: number;
+};
+
+export type Vec2 = {
+  x: number;
+  y: number;
+};
+
+export type Army = {
+  id: string;
+  owner: Owner;
+  x: number;
+  y: number;
+  troops: number;
+  path: Vec2[];
+  moveProgress: number;
+  retargetIn: number;
+};
+
+export type CommandMode =
+  | { type: "none" }
+  | { type: "moveArmy"; armyId: string };
+
+export type GameState = {
+  mapSize: number;
+  tiles: Record<string, Tile>;
+  armies: Army[];
+  money: number;
+  reserves: number;
+  time: number;
+  tick: number;
+  paused: boolean;
+  lastWaveAt: number;
+  wave: number;
+  status: GameStatus;
+  selected: Vec2 | null;
+  commandMode: CommandMode;
+  nextArmyId: number;
+};
+
+export type HudSnapshot = {
+  money: number;
+  reserves: number;
+  paused: boolean;
+  time: number;
+  wave: number;
+  lastWaveAt: number;
+  status: GameStatus;
+  selected: Vec2 | null;
+  selectedTile: Tile;
+  armyOnSelected: Army | null;
+  canBuild: boolean;
+  commandMode: CommandMode;
+  message: string | null;
+};
+
+export type CommandResult = {
+  ok: boolean;
+  error?: string;
+};
+
+export type SaveFile = {
+  version: number;
+  savedAt: number;
+  state: GameState;
+};
+
+export type SaveMeta = {
+  id: string;
+  savedAt: number;
+  time: number;
+  money: number;
+  wave: number;
+  status: GameStatus;
+};
