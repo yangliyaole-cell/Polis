@@ -1,137 +1,100 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { engine } from "../game/engine";
-import {
-  allSlotMeta,
-  AUTOSAVE_ID,
-  downloadSave,
-  readSaveFile,
-  readSlot,
-  SAVE_SLOTS,
-} from "../game/save";
-import { formatMoney, formatStamp, formatTime } from "./useHud";
+import { renameSlot, slotMeta, visibleSlotIds } from "../game/save";
+import { t } from "../i18n/locale";
+import { ConfirmDialog } from "./ConfirmDialog";
+import { SlotName } from "./SlotName";
+import { formatDays, formatStamp } from "./useHud";
+import { useLocale } from "./useLocale";
 
 type SavePanelProps = {
   onClose: () => void;
 };
 
 export function SavePanel({ onClose }: SavePanelProps) {
+  useLocale();
   const [tick, setTick] = useState(0);
-  const fileRef = useRef<HTMLInputElement>(null);
-  const metas = allSlotMeta();
-  const byId = Object.fromEntries(metas.map((m) => [m.id, m]));
+  const [confirmId, setConfirmId] = useState<string | null>(null);
+  const slots = visibleSlotIds();
 
-  const refresh = () => setTick((n) => n + 1);
+  const bump = () => setTick((n) => n + 1);
+  const displayName = (id: string) => slotMeta(id)?.name.trim() || t("title.slotN", { id });
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div
-        className="modal"
+        className="modal save-modal"
         onClick={(event) => event.stopPropagation()}
         role="dialog"
         aria-labelledby="save-title"
       >
-        <h2 id="save-title">存档</h2>
-        <p className="muted">
-          存档保存在本机浏览器（localStorage）。换电脑、无痕窗口或清理站点数据都会丢失。
-          导出 JSON 可以备份。
-        </p>
-        <ul className="slots" key={tick}>
-          {SAVE_SLOTS.map((id) => {
-            const meta = byId[id];
+        <button
+          type="button"
+          className="modal-close"
+          onClick={onClose}
+          aria-label={t("save.close")}
+        >
+          ×
+        </button>
+        <h2 id="save-title">{t("save.title")}</h2>
+        <ul className="slots save-slot-list" key={tick}>
+          {slots.map((id) => {
+            const meta = slotMeta(id);
             return (
               <li key={id}>
                 <div>
-                  <strong>档位 {id}</strong>
+                  <SlotName
+                    name={meta?.name ?? ""}
+                    placeholder={t("title.slotN", { id })}
+                    editable={Boolean(meta)}
+                    onCommit={(name) => {
+                      renameSlot(id, name);
+                      bump();
+                    }}
+                  />
                   {meta ? (
                     <span>
-                      {formatStamp(meta.savedAt)} · {formatTime(meta.time)} ·{" "}
-                      {formatMoney(meta.money)} 金 · 第 {meta.wave} 波
+                      {t("save.meta", {
+                        stamp: formatStamp(meta.savedAt),
+                        day: formatDays(meta.time),
+                      })}
                     </span>
                   ) : (
-                    <span>空</span>
+                    <span>{t("save.empty")}</span>
                   )}
                 </div>
-                <div className="row">
-                  <button type="button" onClick={() => engine.saveToSlot(id) && refresh()}>
-                    保存
+                {meta ? (
+                  <button type="button" onClick={() => setConfirmId(id)}>
+                    {t("save.overwrite")}
                   </button>
+                ) : (
                   <button
                     type="button"
-                    disabled={!meta}
+                    className="primary"
                     onClick={() => {
-                      const file = readSlot(id);
-                      if (file) {
-                        engine.loadSave(file);
-                        onClose();
-                      }
+                      engine.saveToSlot(id);
+                      bump();
                     }}
                   >
-                    读取
+                    {t("save.write")}
                   </button>
-                </div>
+                )}
               </li>
             );
           })}
-          <li>
-            <div>
-              <strong>自动存档</strong>
-              {byId[AUTOSAVE_ID] ? (
-                <span>
-                  {formatStamp(byId[AUTOSAVE_ID].savedAt)} ·{" "}
-                  {formatTime(byId[AUTOSAVE_ID].time)}
-                </span>
-              ) : (
-                <span>尚无（暂停、建造或每 30 秒会写入）</span>
-              )}
-            </div>
-            <div className="row">
-              <button
-                type="button"
-                disabled={!byId[AUTOSAVE_ID]}
-                onClick={() => {
-                  const file = readSlot(AUTOSAVE_ID);
-                  if (file) {
-                    engine.loadSave(file);
-                    onClose();
-                  }
-                }}
-              >
-                读取自动档
-              </button>
-            </div>
-          </li>
         </ul>
-        <div className="row">
-          <button type="button" className="primary" onClick={() => downloadSave(engine.state)}>
-            导出 JSON
-          </button>
-          <button type="button" onClick={() => fileRef.current?.click()}>
-            导入 JSON
-          </button>
-          <button type="button" onClick={onClose}>
-            关闭
-          </button>
-          <input
-            ref={fileRef}
-            type="file"
-            accept="application/json,.json"
-            hidden
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              event.target.value = "";
-              if (!file) return;
-              void readSaveFile(file).then((parsed) => {
-                if (!parsed) {
-                  engine.flash("无法识别该存档文件");
-                  return;
-                }
-                engine.loadSave(parsed);
-                onClose();
-              });
-            }}
-          />
-        </div>
       </div>
+      {confirmId ? (
+        <ConfirmDialog
+          message={t("save.confirmOverwrite", { name: displayName(confirmId) })}
+          onCancel={() => setConfirmId(null)}
+          onConfirm={() => {
+            engine.saveToSlot(confirmId);
+            setConfirmId(null);
+            bump();
+          }}
+        />
+      ) : null}
     </div>
   );
 }

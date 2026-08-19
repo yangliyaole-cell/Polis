@@ -11,23 +11,9 @@ export const BUILD_COST: Record<Buildable, number> = {
   barracks: 120,
 };
 
-export const TILE_LABEL: Record<TileType, string> = {
-  empty: "空地",
-  house: "居民区",
-  shop: "商业区",
-  wall: "城墙",
-  barracks: "军营",
-  hq: "大本营",
-};
-
-export const OWNER_LABEL = {
-  player: "玩家",
-  enemy: "敌军",
-  neutral: "无主",
-} as const;
-
 export const INCOME_PER_LEVEL: Record<TileType, number> = {
   empty: 0,
+  cleared: 0,
   house: 2.2,
   shop: 5.4,
   wall: 0,
@@ -37,6 +23,7 @@ export const INCOME_PER_LEVEL: Record<TileType, number> = {
 
 export const TROOPS_PER_LEVEL: Record<TileType, number> = {
   empty: 0,
+  cleared: 0,
   house: 0,
   shop: 0,
   wall: 0,
@@ -51,6 +38,8 @@ export const COMBAT_DPS = 1.8;
 export const WAVE_INTERVAL = 36;
 export const STARTING_MONEY = 280;
 export const STARTING_RESERVES = 30;
+export const STARTING_CIVILIANS = 24;
+export const DEFAULT_LORD_NAME = "Someone";
 
 export const DIRS: ReadonlyArray<readonly [number, number]> = [
   [1, 0],

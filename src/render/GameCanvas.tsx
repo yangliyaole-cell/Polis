@@ -21,6 +21,8 @@ export function GameCanvas() {
     lx: 0,
     ly: 0,
   });
+  const pointersRef = useRef(new Map<number, { x: number; y: number }>());
+  const pinchRef = useRef<{ dist: number } | null>(null);
 
   useEffect(() => {
     const wrap = wrapRef.current;
@@ -81,9 +83,33 @@ export function GameCanvas() {
       return worldToTile(world.x, world.y);
     };
 
+    const pinchDist = () => {
+      const pts = [...pointersRef.current.values()];
+      const a = pts[0];
+      const b = pts[1];
+      if (!a || !b) return 0;
+      return Math.hypot(a.x - b.x, a.y - b.y);
+    };
+
+    const pinchCenter = () => {
+      const pts = [...pointersRef.current.values()];
+      const a = pts[0];
+      const b = pts[1];
+      if (!a || !b) return { x: 0, y: 0 };
+      return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    };
+
     const onPointerDown = (event: PointerEvent) => {
       if (event.button !== 0 && event.button !== 1 && event.button !== 2) return;
       canvas.setPointerCapture(event.pointerId);
+      const p = localPoint(event);
+      pointersRef.current.set(event.pointerId, p);
+      if (pointersRef.current.size >= 2) {
+        dragRef.current.active = false;
+        pinchRef.current = { dist: pinchDist() };
+        dragRef.current.moved = true;
+        return;
+      }
       dragRef.current = {
         active: true,
         moved: false,
@@ -93,6 +119,19 @@ export function GameCanvas() {
     };
 
     const onPointerMove = (event: PointerEvent) => {
+      if (pointersRef.current.has(event.pointerId)) {
+        pointersRef.current.set(event.pointerId, localPoint(event));
+      }
+      if (pointersRef.current.size >= 2 && pinchRef.current) {
+        const next = pinchDist();
+        const prev = pinchRef.current.dist;
+        if (prev > 8 && next > 8) {
+          const mid = pinchCenter();
+          zoomAt(camRef.current, mid.x, mid.y, cssW, cssH, next / prev);
+        }
+        pinchRef.current = { dist: next };
+        return;
+      }
       const tile = tileFromEvent(event);
       hoverRef.current = inBounds(engine.state.mapSize, tile.x, tile.y)
         ? tile
@@ -101,7 +140,7 @@ export function GameCanvas() {
       if (!drag.active) return;
       const dx = event.clientX - drag.lx;
       const dy = event.clientY - drag.ly;
-      if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true;
+      if (Math.abs(dx) + Math.abs(dy) > 8) drag.moved = true;
       camRef.current.x -= dx / camRef.current.zoom;
       camRef.current.y -= dy / camRef.current.zoom;
       drag.lx = event.clientX;
@@ -109,6 +148,8 @@ export function GameCanvas() {
     };
 
     const onPointerUp = (event: PointerEvent) => {
+      pointersRef.current.delete(event.pointerId);
+      if (pointersRef.current.size < 2) pinchRef.current = null;
       const drag = dragRef.current;
       if (drag.active && !drag.moved && event.button === 0) {
         const tile = tileFromEvent(event);

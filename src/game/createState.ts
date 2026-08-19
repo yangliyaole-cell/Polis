@@ -1,5 +1,7 @@
 import {
+  DEFAULT_LORD_NAME,
   MAP_SIZE,
+  STARTING_CIVILIANS,
   STARTING_MONEY,
   STARTING_RESERVES,
 } from "./constants";
@@ -15,7 +17,7 @@ export function createInitialState(): GameState {
         type: "hq",
         level: 1,
         owner: "player",
-        garrison: 14,
+        garrison: 0,
       };
     }
   }
@@ -26,14 +28,18 @@ export function createInitialState(): GameState {
     armies: [],
     money: STARTING_MONEY,
     reserves: STARTING_RESERVES,
-    time: 0,
+    civilians: STARTING_CIVILIANS,
+    cityName: "",
+    lordName: DEFAULT_LORD_NAME,
+    time: 1,
     tick: 0,
-    paused: true,
+    paused: false,
     lastWaveAt: 0,
     wave: 0,
     status: "playing",
     selected: { x: mid, y: mid },
     commandMode: { type: "none" },
     nextArmyId: 1,
+    activeSlot: null,
   };
 }

@@ -1,59 +1,8 @@
-import { COMBAT_DPS, INCOME_PER_LEVEL, TROOPS_PER_LEVEL, WAVE_INTERVAL } from "./constants";
-import { armyOnTile, readTile } from "./grid";
+import { COMBAT_DPS } from "./constants";
+import { readTile } from "./grid";
 import { findPath, nearestPlayerHq } from "./path";
 import { speedOnTile, wallDefenseMul } from "./commands";
 import type { Army, GameState, Tile } from "./types";
-
-function randomEdge(mapSize: number): { x: number; y: number } {
-  const side = Math.floor(Math.random() * 4);
-  const t = Math.floor(Math.random() * mapSize);
-  if (side === 0) return { x: t, y: 0 };
-  if (side === 1) return { x: t, y: mapSize - 1 };
-  if (side === 2) return { x: 0, y: t };
-  return { x: mapSize - 1, y: t };
-}
-
-function spawnWave(state: GameState): void {
-  state.wave += 1;
-  const groups = 1 + Math.floor((state.wave - 1) / 3);
-  const troops = 8 + state.wave * 4;
-  for (let i = 0; i < groups; i++) {
-    let pos = randomEdge(state.mapSize);
-    for (let tries = 0; tries < 12; tries++) {
-      if (!armyOnTile(state, pos.x, pos.y)) break;
-      pos = randomEdge(state.mapSize);
-    }
-    const army: Army = {
-      id: `e-${state.nextArmyId++}`,
-      owner: "enemy",
-      x: pos.x,
-      y: pos.y,
-      troops,
-      path: [],
-      moveProgress: 0,
-      retargetIn: 0,
-    };
-    const hq = nearestPlayerHq(state.tiles, pos.x, pos.y) ?? {
-      x: Math.floor(state.mapSize / 2),
-      y: Math.floor(state.mapSize / 2),
-    };
-    army.path = findPath(state.mapSize, state.tiles, pos.x, pos.y, hq.x, hq.y);
-    state.armies.push(army);
-  }
-}
-
-function produce(state: GameState, dt: number): void {
-  let money = 0;
-  let troops = 0;
-  for (const tile of Object.values(state.tiles)) {
-    if (tile.owner !== "player") continue;
-    const level = Math.max(tile.level, 1);
-    money += INCOME_PER_LEVEL[tile.type] * level;
-    troops += TROOPS_PER_LEVEL[tile.type] * level;
-  }
-  state.money += money * dt;
-  state.reserves += troops * dt;
-}
 
 function armyInCombat(state: GameState, army: Army): boolean {
   const here = readTile(state.tiles, army.x, army.y);
@@ -166,11 +115,6 @@ export function tick(state: GameState, dt: number): void {
   if (state.status !== "playing") return;
   state.time += dt;
   state.tick += 1;
-  produce(state, dt);
-  if (state.time - state.lastWaveAt >= WAVE_INTERVAL) {
-    spawnWave(state);
-    state.lastWaveAt = state.time;
-  }
   moveArmies(state, dt);
   resolveCombat(state, dt);
   captureTiles(state);

@@ -1,10 +1,13 @@
+import { t } from "../i18n/locale";
 import { MAP_SIZE, TILE_SIZE } from "../game/constants";
 import { readTile } from "../game/grid";
 import type { GameState, Tile, TileType } from "../game/types";
 import { screenToWorld, worldToScreen, type Camera } from "./camera";
+import { getTileTextures, tileTexturesReady } from "./textures";
 
 const FILL: Record<TileType, string> = {
   empty: "#2c5a33",
+  cleared: "#6b5340",
   house: "#d4a03a",
   shop: "#3b8fd4",
   wall: "#8a909b",
@@ -12,9 +15,20 @@ const FILL: Record<TileType, string> = {
   hq: "#f0d36c",
 };
 
-function tileFill(tile: Tile, x: number, y: number): string {
+const TINT: Partial<Record<TileType, string>> = {
+  house: "rgba(212, 160, 58, 0.28)",
+  shop: "rgba(59, 143, 212, 0.28)",
+  wall: "rgba(80, 86, 96, 0.38)",
+  barracks: "rgba(164, 90, 40, 0.32)",
+  hq: "rgba(240, 211, 108, 0.22)",
+};
+
+function fallbackFill(tile: Tile, x: number, y: number): string {
   if (tile.type === "empty") {
     return (x + y) % 2 === 0 ? "#2c5a33" : "#274f2e";
+  }
+  if (tile.type === "cleared") {
+    return (x + y) % 2 === 0 ? "#6b5340" : "#5e4938";
   }
   return FILL[tile.type];
 }
@@ -44,17 +58,42 @@ export function drawWorld(
   ctx.fillRect(origin.x, origin.y, mapPx, mapPx);
 
   const size = TILE_SIZE * cam.zoom;
+  const ready = tileTexturesReady();
+  const tex = getTileTextures();
+
   for (let y = y0; y <= y1; y++) {
     for (let x = x0; x <= x1; x++) {
       const tile = readTile(state.tiles, x, y);
       const sx = origin.x + x * size;
       const sy = origin.y + y * size;
-      ctx.fillStyle = tileFill(tile, x, y);
-      ctx.fillRect(sx, sy, size + 0.5, size + 0.5);
+      const w = size + 0.5;
+      const h = size + 0.5;
+
+      if (ready) {
+        const sheet =
+          tile.type === "empty"
+            ? tex.grass
+            : tile.type === "cleared"
+              ? tex.dirt
+              : tex.stone;
+        ctx.drawImage(sheet, sx, sy, w, h);
+        if ((x + y) % 2 === 0) {
+          ctx.fillStyle = "rgba(0, 0, 0, 0.08)";
+          ctx.fillRect(sx, sy, w, h);
+        }
+        const tint = TINT[tile.type];
+        if (tint) {
+          ctx.fillStyle = tint;
+          ctx.fillRect(sx, sy, w, h);
+        }
+      } else {
+        ctx.fillStyle = fallbackFill(tile, x, y);
+        ctx.fillRect(sx, sy, w, h);
+      }
 
       if (tile.owner === "enemy" && tile.type !== "empty") {
         ctx.fillStyle = "rgba(140, 28, 28, 0.48)";
-        ctx.fillRect(sx, sy, size + 0.5, size + 0.5);
+        ctx.fillRect(sx, sy, w, h);
       }
     }
   }
@@ -83,7 +122,7 @@ export function drawWorld(
     for (let y = y0; y <= y1; y++) {
       for (let x = x0; x <= x1; x++) {
         const tile = readTile(state.tiles, x, y);
-        if (tile.type === "empty") continue;
+        if (tile.type === "empty" || tile.type === "cleared") continue;
         const sx = origin.x + x * size + size / 2;
         const sy = origin.y + y * size + size * 0.38;
         ctx.fillStyle = tile.owner === "enemy" ? "#fff4e8" : "#1a1408";
@@ -146,15 +185,15 @@ export function drawWorld(
 function glyph(type: TileType): string {
   switch (type) {
     case "house":
-      return "民";
+      return t("glyph.house");
     case "shop":
-      return "商";
+      return t("glyph.shop");
     case "wall":
-      return "墙";
+      return t("glyph.wall");
     case "barracks":
-      return "营";
+      return t("glyph.barracks");
     case "hq":
-      return "本";
+      return t("glyph.hq");
     default:
       return "";
   }

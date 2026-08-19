@@ -1,6 +1,6 @@
 export type Owner = "player" | "enemy" | "neutral";
 
-export type TileType = "empty" | "house" | "shop" | "wall" | "barracks" | "hq";
+export type TileType = "empty" | "cleared" | "house" | "shop" | "wall" | "barracks" | "hq";
 
 export type Buildable = "house" | "shop" | "wall" | "barracks";
 
@@ -48,6 +48,10 @@ export type GameState = {
   selected: Vec2 | null;
   commandMode: CommandMode;
   nextArmyId: number;
+  activeSlot: string | null;
+  civilians: number;
+  cityName: string;
+  lordName: string;
 };
 
 export type HudSnapshot = {
@@ -62,6 +66,11 @@ export type HudSnapshot = {
   selectedTile: Tile;
   armyOnSelected: Army | null;
   canBuild: boolean;
+  canClear: boolean;
+  civilians: number;
+  cityName: string;
+  lordName: string;
+  days: number;
   commandMode: CommandMode;
   message: string | null;
 };
@@ -69,16 +78,19 @@ export type HudSnapshot = {
 export type CommandResult = {
   ok: boolean;
   error?: string;
+  errorParams?: Record<string, string | number>;
 };
 
 export type SaveFile = {
   version: number;
   savedAt: number;
+  name: string;
   state: GameState;
 };
 
 export type SaveMeta = {
   id: string;
+  name: string;
   savedAt: number;
   time: number;
   money: number;

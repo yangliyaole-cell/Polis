@@ -28,9 +28,17 @@ export function isPlayerOwned(state: GameState, x: number, y: number): boolean {
   return readTile(state.tiles, x, y).owner === "player";
 }
 
-export function hasPlayerNeighbor(state: GameState, x: number, y: number): boolean {
+export function isDeveloped(tile: Tile): boolean {
+  return tile.owner === "player" && tile.type !== "empty";
+}
+
+export function isWild(tile: Tile): boolean {
+  return tile.type === "empty";
+}
+
+export function hasDevelopedNeighbor(state: GameState, x: number, y: number): boolean {
   for (const [dx, dy] of DIRS) {
-    if (isPlayerOwned(state, x + dx, y + dy)) return true;
+    if (isDeveloped(readTile(state.tiles, x + dx, y + dy))) return true;
   }
   return false;
 }
@@ -55,12 +63,20 @@ export function armyOnTile(state: GameState, x: number, y: number) {
   return state.armies.find((army) => army.x === x && army.y === y) ?? null;
 }
 
+export function canClearAt(state: GameState, x: number, y: number): boolean {
+  if (!inBounds(state.mapSize, x, y)) return false;
+  const tile = readTile(state.tiles, x, y);
+  if (!isWild(tile)) return false;
+  if (armyOnTile(state, x, y)?.owner === "enemy") return false;
+  return hasDevelopedNeighbor(state, x, y);
+}
+
 export function canBuildAt(state: GameState, x: number, y: number): boolean {
   if (!inBounds(state.mapSize, x, y)) return false;
   const tile = readTile(state.tiles, x, y);
-  if (tile.type !== "empty") return false;
+  if (tile.type !== "cleared" || tile.owner !== "player") return false;
   if (armyOnTile(state, x, y)?.owner === "enemy") return false;
-  return hasPlayerNeighbor(state, x, y);
+  return true;
 }
 
 export function cloneTile(tile: Tile): Tile {

@@ -1,8 +1,13 @@
+import { DEFAULT_LORD_NAME } from "./constants";
+import { subscribeLocale, t, type MsgKey, type MsgParams } from "../i18n/locale";
 import {
   build,
   cancelCommand,
+  clearLand,
   formArmy,
   garrison,
+  renameCity,
+  renameLord,
   selectTile,
   setArmyDestination,
   togglePause,
@@ -10,8 +15,8 @@ import {
   withdraw,
 } from "./commands";
 import { createInitialState } from "./createState";
-import { canBuildAt, cloneTile, readTile } from "./grid";
-import { applyLoadedState, AUTOSAVE_ID, writeSlot } from "./save";
+import { canBuildAt, canClearAt, cloneTile, readTile } from "./grid";
+import { applyLoadedState, writeSlot } from "./save";
 import { tick } from "./tick";
 import type {
   Buildable,
@@ -25,7 +30,8 @@ const EMPTY_TILE = readTile({}, 0, 0);
 
 export class GameEngine {
   state: GameState;
-  message: string | null = null;
+  private messageKey: MsgKey | null = null;
+  private messageParams: MsgParams | undefined;
   private messageLeft = 0;
   private hudListeners = new Set<(snap: HudSnapshot) => void>();
   private lastHud = 0;
@@ -34,7 +40,7 @@ export class GameEngine {
 
   constructor() {
     this.state = createInitialState();
-    this.flash("时间已暂停。先扩张城邦，按空格或点「开始」让时间流动。", 10);
+    subscribeLocale(() => this.notifyHud());
   }
 
   getSnapshot(): HudSnapshot {
@@ -63,8 +69,17 @@ export class GameEngine {
       canBuild: selected
         ? canBuildAt(this.state, selected.x, selected.y)
         : false,
+      canClear: selected
+        ? canClearAt(this.state, selected.x, selected.y)
+        : false,
+      civilians: this.state.civilians,
+      cityName: this.state.cityName,
+      lordName: this.state.lordName || DEFAULT_LORD_NAME,
+      days: Math.max(1, Math.floor(this.state.time)),
       commandMode: this.state.commandMode,
-      message: this.message,
+      message: this.messageKey
+        ? t(this.messageKey, this.messageParams)
+        : null,
     };
   }
 
@@ -81,29 +96,26 @@ export class GameEngine {
     for (const listener of this.hudListeners) listener(snap);
   }
 
-  flash(message: string, duration = 3.2): void {
-    this.message = message;
+  flash(key: MsgKey, duration = 3.2, params?: MsgParams): void {
+    this.messageKey = key;
+    this.messageParams = params;
     this.messageLeft = duration;
     this.notifyHud();
   }
 
   step(dt: number): void {
-    const prevWave = this.state.wave;
     const wasPlaying = this.state.status === "playing";
     if (!this.state.paused && this.state.status === "playing") {
       tick(this.state, dt);
     }
 
-    if (this.state.wave !== prevWave) {
-      this.flash(`第 ${this.state.wave} 波敌军从边境杀来`);
-    }
     if (this.state.status === "defeat" && wasPlaying && !this.lastDefeatFlash) {
       this.lastDefeatFlash = true;
-      this.flash("大本营陷落。请读档或开始新游戏。", 8);
+      this.flash("flash.defeat", 8);
     }
-    if (this.message) {
+    if (this.messageKey) {
       this.messageLeft -= dt;
-      if (this.messageLeft <= 0) this.message = null;
+      if (this.messageLeft <= 0) this.messageKey = null;
     }
 
     this.lastHud += dt;
@@ -115,18 +127,22 @@ export class GameEngine {
     this.lastAutoSave += dt;
     if (this.lastAutoSave >= 30) {
       this.lastAutoSave = 0;
-      writeSlot(AUTOSAVE_ID, this.state);
+      this.autosave();
     }
   }
 
-  apply(result: CommandResult, successMessage?: string): boolean {
+  apply(result: CommandResult, successKey?: MsgKey, successParams?: MsgParams): boolean {
     if (!result.ok) {
-      this.flash(result.error ?? "无法完成操作");
+      this.flash(
+        (result.error as MsgKey | undefined) ?? "flash.generic",
+        3.2,
+        result.errorParams,
+      );
       this.notifyHud();
       return false;
     }
-    if (successMessage) this.flash(successMessage, 1.8);
-    writeSlot(AUTOSAVE_ID, this.state);
+    if (successKey) this.flash(successKey, 1.8, successParams);
+    this.autosave();
     this.notifyHud();
     return true;
   }
@@ -135,7 +151,7 @@ export class GameEngine {
     if (this.state.commandMode.type === "moveArmy") {
       this.apply(
         setArmyDestination(this.state, this.state.commandMode.armyId, x, y),
-        "军队正在移动",
+        "flash.moving",
       );
       return;
     }
@@ -146,40 +162,62 @@ export class GameEngine {
   build(type: Buildable): void {
     const sel = this.state.selected;
     if (!sel) {
-      this.flash("请先在地图上选择一个地块");
+      this.flash("flash.selectTile");
       return;
     }
-    this.apply(build(this.state, sel.x, sel.y, type), "建造完成");
+    this.apply(build(this.state, sel.x, sel.y, type), "flash.built");
+  }
+
+  clearLand(amount: number): void {
+    const sel = this.state.selected;
+    if (!sel) {
+      this.flash("flash.selectTile");
+      return;
+    }
+    const n = Math.floor(amount);
+    this.apply(clearLand(this.state, sel.x, sel.y, n), "flash.cleared", { n });
+  }
+
+  setCityName(name: string): void {
+    renameCity(this.state, name);
+    this.autosave();
+    this.notifyHud();
+  }
+
+  setLordName(name: string): void {
+    renameLord(this.state, name);
+    this.autosave();
+    this.notifyHud();
   }
 
   upgrade(): void {
     const sel = this.state.selected;
     if (!sel) return;
-    this.apply(upgrade(this.state, sel.x, sel.y), "升级完成");
+    this.apply(upgrade(this.state, sel.x, sel.y), "flash.upgraded");
   }
 
   garrison(amount: number): void {
     const sel = this.state.selected;
     if (!sel) return;
-    this.apply(garrison(this.state, sel.x, sel.y, amount), "驻军完成");
+    this.apply(garrison(this.state, sel.x, sel.y, amount), "flash.garrisoned");
   }
 
   withdraw(amount: number): void {
     const sel = this.state.selected;
     if (!sel) return;
-    this.apply(withdraw(this.state, sel.x, sel.y, amount), "兵力已撤回预备队");
+    this.apply(withdraw(this.state, sel.x, sel.y, amount), "flash.withdrawn");
   }
 
   formArmy(amount: number): void {
     const sel = this.state.selected;
     if (!sel) return;
     const ok = this.apply(formArmy(this.state, sel.x, sel.y, amount));
-    if (ok) this.flash("点击地图设定行军目标");
+    if (ok) this.flash("flash.setDestination");
   }
 
   beginMoveArmy(armyId: string): void {
     this.state.commandMode = { type: "moveArmy", armyId };
-    this.flash("点击地图设定行军目标");
+    this.flash("flash.setDestination");
     this.notifyHud();
   }
 
@@ -191,28 +229,40 @@ export class GameEngine {
   togglePause(): void {
     const before = this.state.paused;
     togglePause(this.state);
-    if (this.state.paused && !before) writeSlot(AUTOSAVE_ID, this.state);
+    if (this.state.paused && !before) this.autosave();
     this.notifyHud();
   }
 
-  newGame(): void {
+  newGame(slotId: string): void {
     this.state = createInitialState();
-    this.flash("新的城邦已建立。建造完成后按空格开始时间流动。", 8);
+    this.state.activeSlot = slotId;
+    this.flash("flash.newRealm", 6);
     this.lastDefeatFlash = false;
+    writeSlot(slotId, this.state);
     this.notifyHud();
   }
 
-  loadSave(file: SaveFile): void {
-    this.state = applyLoadedState(file);
+  loadSave(file: SaveFile, slotId: string): void {
+    this.state = applyLoadedState(file, slotId);
     this.lastDefeatFlash = this.state.status === "defeat";
-    this.flash("读档成功");
+    this.flash("flash.loaded");
     this.notifyHud();
   }
 
-  saveToSlot(id: string): boolean {
+  autosave(): boolean {
+    const id = this.state.activeSlot;
+    if (!id) return false;
+    return writeSlot(id, this.state);
+  }
+
+  saveToSlot(id: string, silent = false): boolean {
     const ok = writeSlot(id, this.state);
-    this.flash(ok ? `已写入存档 ${id === "auto" ? "自动" : id}` : "存档失败（空间不足？）");
-    this.notifyHud();
+    if (ok) this.state.activeSlot = id;
+    if (!silent) {
+      if (ok) this.flash("flash.saved", 3.2, { slot: id });
+      else this.flash("flash.saveFailed");
+      this.notifyHud();
+    }
     return ok;
   }
 }

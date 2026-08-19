@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { engine } from "../game/engine";
+import { dateLocale } from "../i18n/locale";
 import type { HudSnapshot } from "../game/types";
 
 export function useHud(): HudSnapshot {
@@ -9,18 +10,15 @@ export function useHud(): HudSnapshot {
 }
 
 export function formatMoney(n: number): string {
-  return Math.floor(n).toLocaleString("zh-CN");
+  return Math.floor(n).toLocaleString(dateLocale());
 }
 
-export function formatTime(t: number): string {
-  const s = Math.max(0, Math.floor(t));
-  const m = Math.floor(s / 60);
-  const r = s % 60;
-  return `${m}:${r.toString().padStart(2, "0")}`;
+export function formatDays(time: number): number {
+  return Math.max(1, Math.floor(time));
 }
 
 export function formatStamp(ms: number): string {
-  return new Date(ms).toLocaleString("zh-CN", {
+  return new Date(ms).toLocaleString(dateLocale(), {
     month: "numeric",
     day: "numeric",
     hour: "2-digit",
