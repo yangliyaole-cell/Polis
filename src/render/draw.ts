@@ -2,9 +2,11 @@ import { MAP_SIZE, TILE_SIZE } from "../game/constants";
 import { readTile } from "../game/grid";
 import type { GameState, Tile, TileType } from "../game/types";
 import { screenToWorld, worldToScreen, type Camera } from "./camera";
+import { dirtNeedsBlob, drawDirtBlob } from "./dirtBlob";
+import { getTileTextures, tileTexturesReady } from "./textures";
 
 const FILL: Record<TileType, string> = {
-  empty: "#2c5a33",
+  empty: "#4a7a42",
   house: "#d4a03a",
   shop: "#3b8fd4",
   wall: "#8a909b",
@@ -12,11 +14,23 @@ const FILL: Record<TileType, string> = {
   hq: "#f0d36c",
 };
 
+const TINT: Partial<Record<TileType, string>> = {
+  house: "rgba(212, 160, 58, 0.28)",
+  shop: "rgba(59, 143, 212, 0.28)",
+  wall: "rgba(80, 86, 96, 0.38)",
+  barracks: "rgba(164, 90, 40, 0.32)",
+  hq: "rgba(240, 211, 108, 0.22)",
+};
+
 function tileFill(tile: Tile, x: number, y: number): string {
   if (tile.type === "empty") {
-    return (x + y) % 2 === 0 ? "#2c5a33" : "#274f2e";
+    return (x + y) % 2 === 0 ? "#4a7a42" : "#456f40";
   }
   return FILL[tile.type];
+}
+
+function isDirtTile(tile: Tile): boolean {
+  return tile.type !== "empty";
 }
 
 export function drawWorld(
@@ -44,17 +58,50 @@ export function drawWorld(
   ctx.fillRect(origin.x, origin.y, mapPx, mapPx);
 
   const size = TILE_SIZE * cam.zoom;
+  const ready = tileTexturesReady();
+  const tex = getTileTextures();
+
   for (let y = y0; y <= y1; y++) {
     for (let x = x0; x <= x1; x++) {
       const tile = readTile(state.tiles, x, y);
       const sx = origin.x + x * size;
       const sy = origin.y + y * size;
-      ctx.fillStyle = tileFill(tile, x, y);
-      ctx.fillRect(sx, sy, size + 0.5, size + 0.5);
+      const w = size + 0.5;
+      const h = size + 0.5;
+      if (ready) {
+        ctx.imageSmoothingEnabled = true;
+        ctx.drawImage(tex.grass, sx, sy, w, h);
+      } else {
+        ctx.fillStyle = tileFill(tile, x, y);
+        ctx.fillRect(sx, sy, w, h);
+      }
+    }
+  }
 
-      if (tile.owner === "enemy" && tile.type !== "empty") {
-        ctx.fillStyle = "rgba(140, 28, 28, 0.48)";
-        ctx.fillRect(sx, sy, size + 0.5, size + 0.5);
+  if (ready) {
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
+        const tile = readTile(state.tiles, x, y);
+        if (!isDirtTile(tile)) continue;
+        const sx = origin.x + x * size;
+        const sy = origin.y + y * size;
+        const w = size + 0.5;
+        const h = size + 0.5;
+        if (dirtNeedsBlob(state.tiles, x, y)) {
+          drawDirtBlob(ctx, tex.dirt, state.tiles, x, y, sx, sy, size);
+        } else {
+          ctx.imageSmoothingEnabled = true;
+          ctx.drawImage(tex.dirt, sx, sy, w, h);
+        }
+        const tint = TINT[tile.type];
+        if (tint) {
+          ctx.fillStyle = tint;
+          ctx.fillRect(sx, sy, w, h);
+        }
+        if (tile.owner === "enemy") {
+          ctx.fillStyle = "rgba(140, 28, 28, 0.48)";
+          ctx.fillRect(sx, sy, w, h);
+        }
       }
     }
   }
@@ -62,18 +109,13 @@ export function drawWorld(
   if (cam.zoom >= 0.55) {
     ctx.strokeStyle = "rgba(0, 0, 0, 0.22)";
     ctx.lineWidth = 1;
-    ctx.beginPath();
-    for (let x = x0; x <= x1 + 1; x++) {
-      const sx = origin.x + x * size;
-      ctx.moveTo(sx, origin.y + y0 * size);
-      ctx.lineTo(sx, origin.y + (y1 + 1) * size);
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
+        const tile = readTile(state.tiles, x, y);
+        if (tile.type === "empty") continue;
+        ctx.strokeRect(origin.x + x * size, origin.y + y * size, size, size);
+      }
     }
-    for (let y = y0; y <= y1 + 1; y++) {
-      const sy = origin.y + y * size;
-      ctx.moveTo(origin.x + x0 * size, sy);
-      ctx.lineTo(origin.x + (x1 + 1) * size, sy);
-    }
-    ctx.stroke();
   }
 
   if (cam.zoom >= 0.7) {
@@ -90,7 +132,7 @@ export function drawWorld(
         ctx.fillText(glyph(tile.type), sx, sy);
         if (tile.garrison >= 1 && size >= 18) {
           ctx.font = `600 ${Math.max(9, size * 0.26)}px ui-monospace, monospace`;
-          ctx.fillStyle = "#0d1117";
+          ctx.fillStyle = "#0d1118";
           ctx.fillText(String(Math.floor(tile.garrison)), sx, sy + size * 0.32);
           ctx.font = `600 ${Math.max(10, size * 0.32)}px system-ui, sans-serif`;
         }

@@ -8,6 +8,7 @@ import {
   zoomAt,
 } from "./camera";
 import { drawWorld } from "./draw";
+import { loadTileTextures } from "./textures";
 
 export function GameCanvas() {
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -51,6 +52,7 @@ export function GameCanvas() {
     const ro = new ResizeObserver(resize);
     ro.observe(wrap);
     resize();
+    void loadTileTextures();
 
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop);
