@@ -20,6 +20,7 @@ import { ConfirmDialog } from "./ConfirmDialog";
 import { HowToDialog } from "./HowToDialog";
 import { LanguageSwitch } from "./LanguageSwitch";
 import { SlotName } from "./SlotName";
+import { TexturePreview } from "./TexturePreview";
 import { formatDays, formatStamp } from "./useHud";
 import { useLocale } from "./useLocale";
 
@@ -43,6 +44,7 @@ export function TitleScreen({ hasSession, onEnter }: TitleScreenProps) {
   const [marked, setMarked] = useState<string[]>([]);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [textureOpen, setTextureOpen] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const savesExist = hasAnySave();
   const latest = latestSave();
@@ -112,6 +114,14 @@ export function TitleScreen({ hasSession, onEnter }: TitleScreenProps) {
       <img className="title-bg" src={titleBg} alt="" />
       <div className="title-veil" />
       <div className="title-top-right">
+        <button
+          type="button"
+          className="help-btn"
+          onClick={() => setTextureOpen(true)}
+          aria-label={t("texture.title")}
+        >
+          ◫
+        </button>
         <button
           type="button"
           className="help-btn"
@@ -371,6 +381,7 @@ export function TitleScreen({ hasSession, onEnter }: TitleScreenProps) {
       ) : null}
 
       {helpOpen ? <HowToDialog onClose={() => setHelpOpen(false)} /> : null}
+      {textureOpen ? <TexturePreview onClose={() => setTextureOpen(false)} /> : null}
     </div>
   );
 }

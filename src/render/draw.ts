@@ -3,11 +3,13 @@ import { MAP_SIZE, TILE_SIZE } from "../game/constants";
 import { readTile } from "../game/grid";
 import type { GameState, Tile, TileType } from "../game/types";
 import { screenToWorld, worldToScreen, type Camera } from "./camera";
+import { dirtNeedsBlob, drawDirtBlob } from "./dirtBlob";
 import { getTileTextures, tileTexturesReady } from "./textures";
+import { drawWallSprite, wallSpritesReady } from "./wallSprites";
 
 const FILL: Record<TileType, string> = {
-  empty: "#2c5a33",
-  cleared: "#6b5340",
+  empty: "#4a7a42",
+  cleared: "#b89858",
   house: "#d4a03a",
   shop: "#3b8fd4",
   wall: "#8a909b",
@@ -25,12 +27,34 @@ const TINT: Partial<Record<TileType, string>> = {
 
 function fallbackFill(tile: Tile, x: number, y: number): string {
   if (tile.type === "empty") {
-    return (x + y) % 2 === 0 ? "#2c5a33" : "#274f2e";
+    return (x + y) % 2 === 0 ? "#4a7a42" : "#456f40";
   }
   if (tile.type === "cleared") {
-    return (x + y) % 2 === 0 ? "#6b5340" : "#5e4938";
+    return (x + y) % 2 === 0 ? "#b89858" : "#ad9050";
   }
   return FILL[tile.type];
+}
+
+function sheetFor(
+  tile: Tile,
+  tex: ReturnType<typeof getTileTextures>,
+): HTMLCanvasElement {
+  if (tile.type === "empty") return tex.grass;
+  if (tile.type === "cleared") return tex.dirt;
+  return tex.stone;
+}
+
+function drawTileTexture(
+  ctx: CanvasRenderingContext2D,
+  tile: Tile,
+  sx: number,
+  sy: number,
+  w: number,
+  h: number,
+  tex: ReturnType<typeof getTileTextures>,
+): void {
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(sheetFor(tile, tex), sx, sy, w, h);
 }
 
 export function drawWorld(
@@ -70,18 +94,13 @@ export function drawWorld(
       const h = size + 0.5;
 
       if (ready) {
-        const sheet =
-          tile.type === "empty"
-            ? tex.grass
-            : tile.type === "cleared"
-              ? tex.dirt
-              : tex.stone;
-        ctx.drawImage(sheet, sx, sy, w, h);
-        if ((x + y) % 2 === 0) {
-          ctx.fillStyle = "rgba(0, 0, 0, 0.08)";
-          ctx.fillRect(sx, sy, w, h);
+        if (tile.type === "cleared") {
+          ctx.imageSmoothingEnabled = true;
+          ctx.drawImage(tex.grass, sx, sy, w, h);
+        } else {
+          drawTileTexture(ctx, tile, sx, sy, w, h, tex);
         }
-        const tint = TINT[tile.type];
+        const tint = tile.type === "wall" && wallSpritesReady() ? undefined : TINT[tile.type];
         if (tint) {
           ctx.fillStyle = tint;
           ctx.fillRect(sx, sy, w, h);
@@ -91,31 +110,73 @@ export function drawWorld(
         ctx.fillRect(sx, sy, w, h);
       }
 
-      if (tile.owner === "enemy" && tile.type !== "empty") {
+      if (tile.owner === "enemy" && tile.type !== "empty" && tile.type !== "cleared") {
         ctx.fillStyle = "rgba(140, 28, 28, 0.48)";
         ctx.fillRect(sx, sy, w, h);
       }
     }
   }
 
-  if (cam.zoom >= 0.55) {
-    ctx.strokeStyle = "rgba(0, 0, 0, 0.22)";
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    for (let x = x0; x <= x1 + 1; x++) {
-      const sx = origin.x + x * size;
-      ctx.moveTo(sx, origin.y + y0 * size);
-      ctx.lineTo(sx, origin.y + (y1 + 1) * size);
+  if (ready) {
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
+        const tile = readTile(state.tiles, x, y);
+        if (tile.type !== "cleared") continue;
+        const sx = origin.x + x * size;
+        const sy = origin.y + y * size;
+        const w = size + 0.5;
+        const h = size + 0.5;
+        if (dirtNeedsBlob(state.tiles, x, y)) {
+          drawDirtBlob(ctx, tex.dirt, state.tiles, x, y, sx, sy, size);
+        } else {
+          ctx.imageSmoothingEnabled = true;
+          ctx.drawImage(tex.dirt, sx, sy, w, h);
+        }
+        if (tile.owner === "enemy") {
+          ctx.fillStyle = "rgba(140, 28, 28, 0.48)";
+          ctx.fillRect(sx, sy, w, h);
+        }
+      }
     }
-    for (let y = y0; y <= y1 + 1; y++) {
-      const sy = origin.y + y * size;
-      ctx.moveTo(origin.x + x0 * size, sy);
-      ctx.lineTo(origin.x + (x1 + 1) * size, sy);
-    }
-    ctx.stroke();
   }
 
-  if (cam.zoom >= 0.7) {
+  if (wallSpritesReady()) {
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
+        const tile = readTile(state.tiles, x, y);
+        if (tile.type !== "wall") continue;
+        const sx = origin.x + x * size;
+        const sy = origin.y + y * size;
+        drawWallSprite(ctx, state, x, y, sx, sy, size);
+      }
+    }
+  }
+
+  for (const job of state.clearingJobs) {
+    if (job.x < x0 || job.x > x1 || job.y < y0 || job.y > y1) continue;
+    const sx = origin.x + job.x * size;
+    const sy = origin.y + job.y * size;
+    const progress = Math.min(1, job.elapsed / job.totalDays);
+    ctx.fillStyle = "rgba(212, 176, 90, 0.35)";
+    ctx.fillRect(sx, sy, size * progress, size + 0.5);
+    ctx.strokeStyle = "rgba(255, 226, 122, 0.75)";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(sx + 1, sy + 1, size - 2, size - 2);
+  }
+
+  if (size >= 14) {
+    ctx.strokeStyle = "rgba(0, 0, 0, 0.22)";
+    ctx.lineWidth = 1;
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
+        const tile = readTile(state.tiles, x, y);
+        if (tile.type === "empty" || tile.type === "cleared") continue;
+        ctx.strokeRect(origin.x + x * size, origin.y + y * size, size, size);
+      }
+    }
+  }
+
+  if (size >= 20) {
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.font = `600 ${Math.max(10, size * 0.32)}px system-ui, sans-serif`;
@@ -125,8 +186,11 @@ export function drawWorld(
         if (tile.type === "empty" || tile.type === "cleared") continue;
         const sx = origin.x + x * size + size / 2;
         const sy = origin.y + y * size + size * 0.38;
-        ctx.fillStyle = tile.owner === "enemy" ? "#fff4e8" : "#1a1408";
-        ctx.fillText(glyph(tile.type), sx, sy);
+        const skipGlyph = tile.type === "wall" && wallSpritesReady();
+        if (!skipGlyph) {
+          ctx.fillStyle = tile.owner === "enemy" ? "#fff4e8" : "#1a1408";
+          ctx.fillText(glyph(tile.type), sx, sy);
+        }
         if (tile.garrison >= 1 && size >= 18) {
           ctx.font = `600 ${Math.max(9, size * 0.26)}px ui-monospace, monospace`;
           ctx.fillStyle = "#0d1117";
@@ -154,7 +218,7 @@ export function drawWorld(
     ctx.lineWidth = 2;
     ctx.strokeStyle = "#0b0d12";
     ctx.stroke();
-    if (cam.zoom >= 0.6) {
+    if (size >= 16) {
       ctx.fillStyle = "#fff";
       ctx.font = `700 ${Math.max(9, size * 0.24)}px ui-monospace, monospace`;
       ctx.textAlign = "center";

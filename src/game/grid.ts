@@ -1,3 +1,4 @@
+import { clearingJobAt } from "./clearing";
 import { DIRS } from "./constants";
 import type { GameState, Tile } from "./types";
 
@@ -28,8 +29,10 @@ export function isPlayerOwned(state: GameState, x: number, y: number): boolean {
   return readTile(state.tiles, x, y).owner === "player";
 }
 
-export function isDeveloped(tile: Tile): boolean {
-  return tile.owner === "player" && tile.type !== "empty";
+export function isDeveloped(state: GameState, x: number, y: number): boolean {
+  const tile = readTile(state.tiles, x, y);
+  if (tile.owner === "player" && tile.type !== "empty") return true;
+  return clearingJobAt(state, x, y) !== null;
 }
 
 export function isWild(tile: Tile): boolean {
@@ -38,7 +41,7 @@ export function isWild(tile: Tile): boolean {
 
 export function hasDevelopedNeighbor(state: GameState, x: number, y: number): boolean {
   for (const [dx, dy] of DIRS) {
-    if (isDeveloped(readTile(state.tiles, x + dx, y + dy))) return true;
+    if (isDeveloped(state, x + dx, y + dy)) return true;
   }
   return false;
 }
@@ -65,6 +68,7 @@ export function armyOnTile(state: GameState, x: number, y: number) {
 
 export function canClearAt(state: GameState, x: number, y: number): boolean {
   if (!inBounds(state.mapSize, x, y)) return false;
+  if (clearingJobAt(state, x, y)) return false;
   const tile = readTile(state.tiles, x, y);
   if (!isWild(tile)) return false;
   if (armyOnTile(state, x, y)?.owner === "enemy") return false;

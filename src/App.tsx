@@ -3,6 +3,7 @@ import { engine } from "./game/engine";
 import { migrateLegacyAutosave } from "./game/save";
 import { GameCanvas } from "./render/GameCanvas";
 import { CornerHud } from "./ui/CornerHud";
+import { DayBanner } from "./ui/DayBanner";
 import { InfoRail } from "./ui/InfoRail";
 import { SavePanel } from "./ui/SavePanel";
 import { TitleScreen } from "./ui/TitleScreen";
@@ -31,6 +32,7 @@ export default function App() {
     <div className="app">
       <div className="stage">
         <GameCanvas />
+        <DayBanner />
         <CornerHud
           onOpenSave={() => setSaveOpen(true)}
           onBackToTitle={() => {

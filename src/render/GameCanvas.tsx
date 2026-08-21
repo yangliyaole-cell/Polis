@@ -2,17 +2,22 @@ import { useEffect, useRef } from "react";
 import { engine } from "../game/engine";
 import { inBounds } from "../game/grid";
 import {
+  clampZoom,
   createCamera,
+  defaultZoom,
   screenToWorld,
   worldToTile,
   zoomAt,
 } from "./camera";
 import { drawWorld } from "./draw";
+import { loadTileTextures } from "./textures";
+import { loadWallSprites } from "./wallSprites";
 
 export function GameCanvas() {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const camRef = useRef(createCamera());
+  const camRef = useRef(createCamera(960, 640));
+  const zoomInitRef = useRef(false);
   const hoverRef = useRef<{ x: number; y: number } | null>(null);
   const keysRef = useRef(new Set<string>());
   const dragRef = useRef({
@@ -48,11 +53,19 @@ export function GameCanvas() {
       if (canvas.height !== ph) canvas.height = ph;
       canvas.style.width = `${cssW}px`;
       canvas.style.height = `${cssH}px`;
+      if (!zoomInitRef.current) {
+        camRef.current.zoom = defaultZoom(cssW, cssH);
+        zoomInitRef.current = true;
+      } else {
+        camRef.current.zoom = clampZoom(camRef.current.zoom, cssW, cssH);
+      }
     };
 
     const ro = new ResizeObserver(resize);
     ro.observe(wrap);
     resize();
+    void loadWallSprites();
+    void loadTileTextures();
 
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop);
@@ -183,6 +196,10 @@ export function GameCanvas() {
         engine.togglePause();
       }
       if (event.code === "Escape") engine.cancelMode();
+      if (event.code === "F1") {
+        event.preventDefault();
+        engine.toggleCheat();
+      }
     };
     const onKeyUp = (event: KeyboardEvent) => {
       keysRef.current.delete(event.code);

@@ -17,18 +17,18 @@ export function CornerHud({ onOpenSave, onBackToTitle }: CornerHudProps) {
         <button
           type="button"
           className="icon-btn"
-          onClick={onOpenSave}
-          aria-label={t("hud.save")}
-        >
-          <SaveIcon />
-        </button>
-        <button
-          type="button"
-          className="icon-btn"
           onClick={onBackToTitle}
           aria-label={t("hud.titleScreen")}
         >
           <HomeIcon />
+        </button>
+        <button
+          type="button"
+          className="icon-btn"
+          onClick={onOpenSave}
+          aria-label={t("hud.save")}
+        >
+          <SaveIcon />
         </button>
       </div>
       {snap.message ? <p className="game-toast">{snap.message}</p> : null}

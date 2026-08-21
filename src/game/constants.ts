@@ -40,6 +40,27 @@ export const STARTING_MONEY = 280;
 export const STARTING_RESERVES = 30;
 export const STARTING_CIVILIANS = 24;
 export const DEFAULT_LORD_NAME = "Someone";
+export const CLEAR_REFERENCE_WORKERS = 10;
+export const CLEAR_REFERENCE_DAYS = 10;
+export const CLEAR_WORKER_EXPONENT = 0.5;
+export const CLEAR_EXPONENT_MIN = 0.3;
+export const CLEAR_EXPONENT_MAX = 0.8;
+export const CLEAR_SPEED_BONUS_MAX = CLEAR_EXPONENT_MAX - CLEAR_EXPONENT_MIN;
+export const CLEAR_TIME_SLOWEST_MUL = 1 + CLEAR_SPEED_BONUS_MAX;
+export const CLEAR_PAY_MIN_PER_WORKER = 10;
+export const CLEAR_PAY_EXPONENT_STEP = 0.01;
+export const CLEAR_MIN_DAYS = 1;
+export const STARTING_HAPPINESS = 50;
+export const STARTING_PRESTIGE = 0;
+
+export const ZOOM_TILES_DEFAULT = 8;
+export const ZOOM_TILES_OUT = 15;
+export const ZOOM_TILES_IN = 3;
+export const SECONDS_PER_DAY = 10;
+export const FAST_SECONDS_PER_DAY = 0.1;
+export const LORD_START_AGE = 18;
+export const LORD_MIN_LIFESPAN = 65;
+export const LORD_MAX_LIFESPAN = 85;
 
 export const DIRS: ReadonlyArray<readonly [number, number]> = [
   [1, 0],

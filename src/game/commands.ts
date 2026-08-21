@@ -1,7 +1,9 @@
+import { estimateClearDays, maxPayPerWorker } from "./clearing";
 import { t, type MsgKey, type MsgParams } from "../i18n/locale";
 import {
   ARMY_SPEED,
   BUILD_COST,
+  CLEAR_PAY_MIN_PER_WORKER,
   INCOME_PER_LEVEL,
   TROOPS_PER_LEVEL,
   UPGRADE_COST_FACTOR,
@@ -14,7 +16,6 @@ import {
   inBounds,
   isPlayerOwned,
   maxGarrison,
-  tileKey,
 } from "./grid";
 import { findPath } from "./path";
 import type {
@@ -71,6 +72,7 @@ export function clearLand(
   x: number,
   y: number,
   amount: number,
+  payPerWorker: number,
 ): CommandResult {
   const blocked = playing(state);
   if (blocked) return blocked;
@@ -78,13 +80,25 @@ export function clearLand(
   const n = Math.floor(amount);
   if (n <= 0) return fail("err.clearAmount");
   if (state.civilians < n) return fail("err.noCivilians");
+  const pay = Math.floor(payPerWorker);
+  if (pay < CLEAR_PAY_MIN_PER_WORKER) {
+    return fail("err.clearPayMin", { min: CLEAR_PAY_MIN_PER_WORKER });
+  }
+  const payCap = maxPayPerWorker(state.happiness);
+  if (pay > payCap) return fail("err.clearPayMax", { max: payCap });
+  const totalCost = pay * n;
+  if (state.money < totalCost) return fail("err.noMoney", { cost: totalCost });
+  const totalDays = estimateClearDays(n, state.happiness, pay, "wild");
+  state.money -= totalCost;
   state.civilians -= n;
-  state.tiles[tileKey(x, y)] = {
-    type: "cleared",
-    level: 1,
-    owner: "player",
-    garrison: 0,
-  };
+  state.clearingJobs.push({
+    x,
+    y,
+    workers: n,
+    totalDays,
+    elapsed: 0,
+    kind: "wild",
+  });
   return ok();
 }
 

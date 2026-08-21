@@ -1,4 +1,4 @@
-import { DEFAULT_LORD_NAME, SAVE_VERSION, STARTING_CIVILIANS } from "./constants";
+import { DEFAULT_LORD_NAME, LORD_MAX_LIFESPAN, LORD_MIN_LIFESPAN, SAVE_VERSION, STARTING_CIVILIANS, STARTING_HAPPINESS, STARTING_PRESTIGE } from "./constants";
 import { createInitialState } from "./createState";
 import type { GameState, SaveFile, SaveMeta } from "./types";
 
@@ -21,6 +21,7 @@ function sanitizeState(state: GameState): GameState {
       path: army.path.map((p) => ({ x: p.x, y: p.y })),
     })),
     tiles: { ...state.tiles },
+    clearingJobs: state.clearingJobs.map((job) => ({ ...job })),
   };
 }
 
@@ -31,6 +32,7 @@ export function parseSave(raw: string): SaveFile | null {
     parsed.state.commandMode = { type: "none" };
     parsed.state.tiles = parsed.state.tiles ?? {};
     parsed.state.armies = parsed.state.armies ?? [];
+    parsed.state.clearingJobs = parsed.state.clearingJobs ?? [];
     parsed.name = typeof parsed.name === "string" ? parsed.name : "";
     return parsed;
   } catch {
@@ -153,6 +155,17 @@ export function applyLoadedState(file: SaveFile, slotId: string): GameState {
     civilians,
     cityName,
     lordName,
+    lordMaxAge:
+      typeof loaded.lordMaxAge === "number"
+        ? Math.min(LORD_MAX_LIFESPAN, Math.max(LORD_MIN_LIFESPAN, loaded.lordMaxAge))
+        : fresh.lordMaxAge,
+    happiness:
+      typeof loaded.happiness === "number" ? loaded.happiness : STARTING_HAPPINESS,
+    prestige:
+      typeof loaded.prestige === "number" ? loaded.prestige : STARTING_PRESTIGE,
+    clearingJobs: Array.isArray(loaded.clearingJobs)
+      ? loaded.clearingJobs.map((job) => ({ ...job }))
+      : [],
     paused: false,
     commandMode: { type: "none" },
     activeSlot: slotId,

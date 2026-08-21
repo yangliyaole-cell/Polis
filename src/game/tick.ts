@@ -1,3 +1,4 @@
+import { advanceClearingJobs } from "./clearing";
 import { COMBAT_DPS } from "./constants";
 import { readTile } from "./grid";
 import { findPath, nearestPlayerHq } from "./path";
@@ -111,10 +112,11 @@ function captureTiles(state: GameState): void {
   }
 }
 
-export function tick(state: GameState, dt: number): void {
+export function tick(state: GameState, dt: number, daysPerSecond: number): void {
   if (state.status !== "playing") return;
-  state.time += dt;
+  state.time += dt * daysPerSecond;
   state.tick += 1;
+  advanceClearingJobs(state, dt * daysPerSecond);
   moveArmies(state, dt);
   resolveCombat(state, dt);
   captureTiles(state);

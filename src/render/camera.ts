@@ -1,4 +1,10 @@
-import { MAP_SIZE, TILE_SIZE } from "../game/constants";
+import {
+  MAP_SIZE,
+  TILE_SIZE,
+  ZOOM_TILES_DEFAULT,
+  ZOOM_TILES_IN,
+  ZOOM_TILES_OUT,
+} from "../game/constants";
 
 export type Camera = {
   x: number;
@@ -6,13 +12,25 @@ export type Camera = {
   zoom: number;
 };
 
-export function createCamera(): Camera {
-  const center = (MAP_SIZE * TILE_SIZE) / 2;
-  return { x: center, y: center, zoom: 1.15 };
+export function zoomForTileSpan(cssSpan: number, tiles: number): number {
+  return cssSpan / (TILE_SIZE * tiles);
 }
 
-export function clampZoom(zoom: number): number {
-  return Math.min(3.4, Math.max(0.22, zoom));
+export function clampZoom(zoom: number, cssW: number, cssH: number): number {
+  const span = Math.min(cssW, cssH);
+  const minZ = zoomForTileSpan(span, ZOOM_TILES_OUT);
+  const maxZ = zoomForTileSpan(span, ZOOM_TILES_IN);
+  return Math.min(maxZ, Math.max(minZ, zoom));
+}
+
+export function defaultZoom(cssW: number, cssH: number): number {
+  const span = Math.min(cssW, cssH);
+  return zoomForTileSpan(span, ZOOM_TILES_DEFAULT);
+}
+
+export function createCamera(cssW = 960, cssH = 640): Camera {
+  const center = (MAP_SIZE * TILE_SIZE) / 2;
+  return { x: center, y: center, zoom: defaultZoom(cssW, cssH) };
 }
 
 export function screenToWorld(
@@ -57,7 +75,7 @@ export function zoomAt(
   factor: number,
 ): void {
   const before = screenToWorld(cam, sx, sy, width, height);
-  cam.zoom = clampZoom(cam.zoom * factor);
+  cam.zoom = clampZoom(cam.zoom * factor, width, height);
   const after = screenToWorld(cam, sx, sy, width, height);
   cam.x += before.x - after.x;
   cam.y += before.y - after.y;

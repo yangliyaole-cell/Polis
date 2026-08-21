@@ -6,6 +6,32 @@ export type Buildable = "house" | "shop" | "wall" | "barracks";
 
 export type GameStatus = "playing" | "defeat";
 
+export type ClearTaskKind = "wild";
+
+export type ClearingJob = {
+  x: number;
+  y: number;
+  workers: number;
+  totalDays: number;
+  elapsed: number;
+  kind: ClearTaskKind;
+};
+
+export type LevelBreakdown = {
+  total: number;
+  byLevel: Record<number, number>;
+};
+
+export type TerritoryStats = {
+  totalCivilians: number;
+  availableCivilians: number;
+  busyCivilians: number;
+  military: number;
+  money: number;
+  happiness: number;
+  blocks: Record<Buildable, LevelBreakdown>;
+};
+
 export type Tile = {
   type: TileType;
   level: number;
@@ -52,6 +78,10 @@ export type GameState = {
   civilians: number;
   cityName: string;
   lordName: string;
+  lordMaxAge: number;
+  happiness: number;
+  prestige: number;
+  clearingJobs: ClearingJob[];
 };
 
 export type HudSnapshot = {
@@ -70,7 +100,12 @@ export type HudSnapshot = {
   civilians: number;
   cityName: string;
   lordName: string;
+  lordAge: number;
+  lordMaxAge: number;
+  lordPrestige: number;
   days: number;
+  territory: TerritoryStats;
+  clearingOnSelected: ClearingJob | null;
   commandMode: CommandMode;
   message: string | null;
 };

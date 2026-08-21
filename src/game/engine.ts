@@ -14,9 +14,12 @@ import {
   upgrade,
   withdraw,
 } from "./commands";
-import { createInitialState } from "./createState";
+import { clearingJobAt, estimateClearDays } from "./clearing";
+import { FAST_SECONDS_PER_DAY, SECONDS_PER_DAY } from "./constants";
+import { createInitialState, lordAgeYears } from "./createState";
 import { canBuildAt, canClearAt, cloneTile, readTile } from "./grid";
 import { applyLoadedState, writeSlot } from "./save";
+import { computeTerritoryStats } from "./stats";
 import { tick } from "./tick";
 import type {
   Buildable,
@@ -37,6 +40,34 @@ export class GameEngine {
   private lastHud = 0;
   private lastAutoSave = 0;
   private lastDefeatFlash = false;
+  private timeFast = false;
+  private cheatMode = false;
+
+  isCheatMode(): boolean {
+    return this.cheatMode;
+  }
+
+  toggleCheat(): void {
+    this.cheatMode = !this.cheatMode;
+    if (this.cheatMode) {
+      this.state.money = 999_999;
+      for (const job of this.state.clearingJobs) {
+        job.elapsed = job.totalDays;
+      }
+      this.flash("flash.cheatOn", 4);
+    } else {
+      this.flash("flash.cheatOff", 3);
+    }
+    this.notifyHud();
+  }
+
+  getDaysPerSecond(): number {
+    return this.timeFast ? 1 / FAST_SECONDS_PER_DAY : 1 / SECONDS_PER_DAY;
+  }
+
+  setTimeFast(on: boolean): void {
+    this.timeFast = on;
+  }
 
   constructor() {
     this.state = createInitialState();
@@ -75,7 +106,14 @@ export class GameEngine {
       civilians: this.state.civilians,
       cityName: this.state.cityName,
       lordName: this.state.lordName || DEFAULT_LORD_NAME,
+      lordAge: Math.floor(lordAgeYears(this.state.time)),
+      lordMaxAge: this.state.lordMaxAge,
+      lordPrestige: Math.round(this.state.prestige),
       days: Math.max(1, Math.floor(this.state.time)),
+      territory: computeTerritoryStats(this.state),
+      clearingOnSelected: selected
+        ? clearingJobAt(this.state, selected.x, selected.y)
+        : null,
       commandMode: this.state.commandMode,
       message: this.messageKey
         ? t(this.messageKey, this.messageParams)
@@ -105,8 +143,14 @@ export class GameEngine {
 
   step(dt: number): void {
     const wasPlaying = this.state.status === "playing";
+    if (this.cheatMode) {
+      this.state.money = 999_999;
+      for (const job of this.state.clearingJobs) {
+        job.elapsed = job.totalDays;
+      }
+    }
     if (!this.state.paused && this.state.status === "playing") {
-      tick(this.state, dt);
+      tick(this.state, dt, this.getDaysPerSecond());
     }
 
     if (this.state.status === "defeat" && wasPlaying && !this.lastDefeatFlash) {
@@ -168,14 +212,20 @@ export class GameEngine {
     this.apply(build(this.state, sel.x, sel.y, type), "flash.built");
   }
 
-  clearLand(amount: number): void {
+  clearLand(amount: number, payPerWorker: number): void {
     const sel = this.state.selected;
     if (!sel) {
       this.flash("flash.selectTile");
       return;
     }
     const n = Math.floor(amount);
-    this.apply(clearLand(this.state, sel.x, sel.y, n), "flash.cleared", { n });
+    const pay = Math.floor(payPerWorker);
+    const days = estimateClearDays(n, this.state.happiness, pay, "wild");
+    this.apply(clearLand(this.state, sel.x, sel.y, n, pay), "flash.clearStarted", {
+      n,
+      days,
+      pay,
+    });
   }
 
   setCityName(name: string): void {
