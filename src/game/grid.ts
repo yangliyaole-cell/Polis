@@ -1,6 +1,6 @@
 import { clearingJobAt } from "./clearing";
 import { DIRS } from "./constants";
-import type { GameState, Tile } from "./types";
+import type { Buildable, GameState, Tile } from "./types";
 
 const EMPTY_TILE: Tile = {
   type: "empty",
@@ -75,11 +75,30 @@ export function canClearAt(state: GameState, x: number, y: number): boolean {
   return hasDevelopedNeighbor(state, x, y);
 }
 
-export function canBuildAt(state: GameState, x: number, y: number): boolean {
+export function isSettlement(type: Tile["type"]): boolean {
+  return type === "house" || type === "shop" || type === "hq";
+}
+
+export function hasSettlementNeighbor(state: GameState, x: number, y: number): boolean {
+  for (const [dx, dy] of DIRS) {
+    if (isSettlement(readTile(state.tiles, x + dx, y + dy).type)) return true;
+  }
+  return false;
+}
+
+export function canBuildAt(
+  state: GameState,
+  x: number,
+  y: number,
+  type?: Buildable,
+): boolean {
   if (!inBounds(state.mapSize, x, y)) return false;
   const tile = readTile(state.tiles, x, y);
   if (tile.type !== "cleared" || tile.owner !== "player") return false;
   if (armyOnTile(state, x, y)?.owner === "enemy") return false;
+  if (type === "house" || type === "shop") {
+    return hasSettlementNeighbor(state, x, y);
+  }
   return true;
 }
 
@@ -89,5 +108,7 @@ export function cloneTile(tile: Tile): Tile {
     level: tile.level,
     owner: tile.owner,
     garrison: tile.garrison,
+    population: tile.population,
+    incomePerPerson: tile.incomePerPerson,
   };
 }

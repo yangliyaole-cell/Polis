@@ -1,3 +1,4 @@
+import { onHouseBuilt } from "./economy";
 import { estimateClearDays, maxPayPerWorker } from "./clearing";
 import { t, type MsgKey, type MsgParams } from "../i18n/locale";
 import {
@@ -54,7 +55,15 @@ export function build(
 ): CommandResult {
   const blocked = playing(state);
   if (blocked) return blocked;
-  if (!canBuildAt(state, x, y)) return fail("err.needCleared");
+  if (!canBuildAt(state, x, y, type)) {
+    if (type === "house" || type === "shop") {
+      const tile = state.tiles[`${x},${y}`];
+      if (tile?.type === "cleared" && tile.owner === "player") {
+        return fail("err.needSettlement");
+      }
+    }
+    return fail("err.needCleared");
+  }
   const cost = BUILD_COST[type];
   if (state.money < cost) return fail("err.noMoney", { cost });
   state.money -= cost;
@@ -64,6 +73,7 @@ export function build(
     owner: "player",
     garrison: 0,
   };
+  if (type === "house") onHouseBuilt(state, state.tiles[`${x},${y}`]);
   return ok();
 }
 

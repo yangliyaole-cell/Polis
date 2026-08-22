@@ -1,3 +1,4 @@
+import { settleElapsedDays } from "./economy";
 import { advanceClearingJobs } from "./clearing";
 import { COMBAT_DPS } from "./constants";
 import { readTile } from "./grid";
@@ -116,6 +117,7 @@ export function tick(state: GameState, dt: number, daysPerSecond: number): void 
   if (state.status !== "playing") return;
   state.time += dt * daysPerSecond;
   state.tick += 1;
+  settleElapsedDays(state);
   advanceClearingJobs(state, dt * daysPerSecond);
   moveArmies(state, dt);
   resolveCombat(state, dt);

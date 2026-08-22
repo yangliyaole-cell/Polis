@@ -4,6 +4,7 @@ type OverlayNumberProps = {
   value: number;
   min: number;
   max: number;
+  suffix?: string;
   disabled?: boolean;
   onCommit: (value: number) => void;
 };
@@ -12,18 +13,20 @@ export function OverlayNumber({
   value,
   min,
   max,
+  suffix,
   disabled,
   onCommit,
 }: OverlayNumberProps) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(String(value));
+  const label = suffix ? `${value}${suffix}` : String(value);
 
   useEffect(() => {
     setDraft(String(value));
   }, [value]);
 
   const commit = (raw: string) => {
-    const parsed = Number(raw);
+    const parsed = Number(String(raw).replace(/[%\s,]/g, ""));
     const next = Number.isFinite(parsed)
       ? Math.min(max, Math.max(min, Math.floor(parsed)))
       : value;
@@ -32,7 +35,7 @@ export function OverlayNumber({
   };
 
   if (disabled) {
-    return <strong className="overlay-number">{value}</strong>;
+    return <strong className="overlay-number">{label}</strong>;
   }
 
   return (
@@ -41,7 +44,7 @@ export function OverlayNumber({
         className={editing ? "overlay-number overlay-number-sizer" : "overlay-number overlay-number-edit"}
         onClick={() => setEditing(true)}
       >
-        {value}
+        {label}
       </strong>
       {editing ? (
         <input
@@ -49,6 +52,7 @@ export function OverlayNumber({
           value={draft}
           autoFocus
           inputMode="numeric"
+          onFocus={(event) => event.currentTarget.select()}
           onChange={(event) => setDraft(event.target.value)}
           onBlur={() => commit(draft)}
           onKeyDown={(event) => {

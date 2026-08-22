@@ -1,5 +1,6 @@
 import { DEFAULT_LORD_NAME, LORD_MAX_LIFESPAN, LORD_MIN_LIFESPAN, SAVE_VERSION, STARTING_CIVILIANS, STARTING_HAPPINESS, STARTING_PRESTIGE } from "./constants";
 import { createInitialState } from "./createState";
+import { normalizeEconomy } from "./economy";
 import type { GameState, SaveFile, SaveMeta } from "./types";
 
 export const MIN_SLOT_COUNT = 4;
@@ -149,7 +150,7 @@ export function applyLoadedState(file: SaveFile, slotId: string): GameState {
     typeof loaded.lordName === "string" && loaded.lordName.trim()
       ? loaded.lordName.trim()
       : DEFAULT_LORD_NAME;
-  return {
+  const next: GameState = {
     ...fresh,
     ...loaded,
     civilians,
@@ -170,6 +171,8 @@ export function applyLoadedState(file: SaveFile, slotId: string): GameState {
     commandMode: { type: "none" },
     activeSlot: slotId,
   };
+  normalizeEconomy(next);
+  return next;
 }
 
 export function downloadSlot(id: string): boolean {

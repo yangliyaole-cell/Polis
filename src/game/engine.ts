@@ -15,6 +15,13 @@ import {
   withdraw,
 } from "./commands";
 import { clearingJobAt, estimateClearDays } from "./clearing";
+import {
+  clampArmyPay,
+  clampHouseTax,
+  clampShopTax,
+  economyView,
+  normalizeEconomy,
+} from "./economy";
 import { FAST_SECONDS_PER_DAY, SECONDS_PER_DAY } from "./constants";
 import { createInitialState, lordAgeYears } from "./createState";
 import { canBuildAt, canClearAt, cloneTile, readTile } from "./grid";
@@ -38,6 +45,7 @@ export class GameEngine {
   private messageLeft = 0;
   private hudListeners = new Set<(snap: HudSnapshot) => void>();
   private lastHud = 0;
+  private lastHudDay = 1;
   private lastAutoSave = 0;
   private lastDefeatFlash = false;
   private timeFast = false;
@@ -66,11 +74,14 @@ export class GameEngine {
   }
 
   setTimeFast(on: boolean): void {
+    if (this.timeFast === on) return;
     this.timeFast = on;
+    this.notifyHud();
   }
 
   constructor() {
     this.state = createInitialState();
+    normalizeEconomy(this.state);
     subscribeLocale(() => this.notifyHud());
   }
 
@@ -100,6 +111,9 @@ export class GameEngine {
       canBuild: selected
         ? canBuildAt(this.state, selected.x, selected.y)
         : false,
+      canSettle: selected
+        ? canBuildAt(this.state, selected.x, selected.y, "house")
+        : false,
       canClear: selected
         ? canClearAt(this.state, selected.x, selected.y)
         : false,
@@ -111,6 +125,7 @@ export class GameEngine {
       lordPrestige: Math.round(this.state.prestige),
       days: Math.max(1, Math.floor(this.state.time)),
       territory: computeTerritoryStats(this.state),
+      economy: economyView(this.state),
       clearingOnSelected: selected
         ? clearingJobAt(this.state, selected.x, selected.y)
         : null,
@@ -163,7 +178,14 @@ export class GameEngine {
     }
 
     this.lastHud += dt;
-    if (this.lastHud >= 0.12) {
+    const dayNow = Math.max(1, Math.floor(this.state.time));
+    const hudGap = this.timeFast ? 0.03 : 0.12;
+    if (this.timeFast && dayNow !== this.lastHudDay) {
+      this.lastHudDay = dayNow;
+      this.lastHud = 0;
+      this.notifyHud();
+    } else if (this.lastHud >= hudGap) {
+      this.lastHudDay = dayNow;
       this.lastHud = 0;
       this.notifyHud();
     }
@@ -234,6 +256,21 @@ export class GameEngine {
     this.notifyHud();
   }
 
+  setHouseTax(value: number): void {
+    this.state.houseTax = clampHouseTax(value);
+    this.notifyHud();
+  }
+
+  setShopTax(value: number): void {
+    this.state.shopTax = clampShopTax(value);
+    this.notifyHud();
+  }
+
+  setArmyPay(value: number): void {
+    this.state.armyPay = clampArmyPay(this.state, value);
+    this.notifyHud();
+  }
+
   setLordName(name: string): void {
     renameLord(this.state, name);
     this.autosave();
@@ -286,9 +323,21 @@ export class GameEngine {
   newGame(slotId: string): void {
     this.state = createInitialState();
     this.state.activeSlot = slotId;
-    this.flash("flash.newRealm", 6);
+    this.state.paused = true;
     this.lastDefeatFlash = false;
     writeSlot(slotId, this.state);
+    this.notifyHud();
+  }
+
+  finishNewGameIntro(lord: string, city: string): void {
+    renameLord(this.state, lord);
+    renameCity(this.state, city);
+    this.state.paused = false;
+    this.flash("flash.newRealm", 6, {
+      lord: this.state.lordName.trim(),
+      city: this.state.cityName.trim(),
+    });
+    this.autosave();
     this.notifyHud();
   }
 

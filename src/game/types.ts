@@ -37,6 +37,8 @@ export type Tile = {
   level: number;
   owner: Owner;
   garrison: number;
+  population?: number;
+  incomePerPerson?: number;
 };
 
 export type Vec2 = {
@@ -82,6 +84,26 @@ export type GameState = {
   happiness: number;
   prestige: number;
   clearingJobs: ClearingJob[];
+  houseTax: number;
+  shopTax: number;
+  armyPay: number;
+  population: number;
+  manorHold: number;
+  lastSettledDay: number;
+};
+
+export type EconomyView = {
+  houseTax: number;
+  shopTax: number;
+  armyPay: number;
+  hasShops: boolean;
+  soldiers: number;
+  housingCap: number;
+  populationShown: number;
+  taxIncomeEstimate: number;
+  armyPayCap: number;
+  armyPayTotal: number;
+  armyPayEach: number;
 };
 
 export type HudSnapshot = {
@@ -96,6 +118,7 @@ export type HudSnapshot = {
   selectedTile: Tile;
   armyOnSelected: Army | null;
   canBuild: boolean;
+  canSettle: boolean;
   canClear: boolean;
   civilians: number;
   cityName: string;
@@ -105,6 +128,7 @@ export type HudSnapshot = {
   lordPrestige: number;
   days: number;
   territory: TerritoryStats;
+  economy: EconomyView;
   clearingOnSelected: ClearingJob | null;
   commandMode: CommandMode;
   message: string | null;

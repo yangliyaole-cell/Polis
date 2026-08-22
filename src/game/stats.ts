@@ -27,8 +27,10 @@ export function computeTerritoryStats(state: GameState): TerritoryStats {
   }
   const busy = busyCivilians(state);
   const available = Math.max(0, Math.floor(state.civilians));
+  const total =
+    typeof state.population === "number" ? Math.floor(state.population) : available + busy;
   return {
-    totalCivilians: available + busy,
+    totalCivilians: total,
     availableCivilians: available,
     busyCivilians: busy,
     military: Math.floor(state.reserves),

@@ -10,6 +10,7 @@ import {
   CLEAR_WORKER_EXPONENT,
 } from "./constants";
 import { tileKey } from "./grid";
+import { returnWorkers } from "./economy";
 import type { ClearTaskKind, ClearingJob, GameState } from "./types";
 
 export const CLEAR_BASE_DAYS: Record<ClearTaskKind, number> = {
@@ -87,7 +88,7 @@ export function advanceClearingJobs(state: GameState, dt: number): void {
     (job) => job.elapsed < job.totalDays,
   );
   for (const job of done) {
-    state.civilians += job.workers;
+    returnWorkers(state, job.workers);
     state.tiles[tileKey(job.x, job.y)] = {
       type: "cleared",
       level: 1,
